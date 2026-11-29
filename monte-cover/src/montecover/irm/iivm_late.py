@@ -30,9 +30,7 @@ class IIVMLATECoverageSimulation(BaseSimulation):
     def _process_config_parameters(self):
         """Process simulation-specific parameters from config"""
         # Process ML models in parameter grid
-        assert (
-            "learners" in self.dml_parameters
-        ), "No learners specified in the config file"
+        assert "learners" in self.dml_parameters, "No learners specified in the config file"
 
         required_learners = ["ml_g", "ml_m", "ml_r"]
         for learner in self.dml_parameters["learners"]:
@@ -46,9 +44,7 @@ class IIVMLATECoverageSimulation(BaseSimulation):
         self.oracle_values = dict()
         self.oracle_values["theta"] = self.dgp_parameters["theta"]
 
-    def run_single_rep(
-        self, dml_data: dml.DoubleMLData, dml_params: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    def run_single_rep(self, dml_data: dml.DoubleMLData, dml_params: Dict[str, Any]) -> Dict[str, Any]:
         """Run a single repetition with the given parameters."""
         # Extract parameters
         learner_config = dml_params["learners"]
@@ -64,6 +60,7 @@ class IIVMLATECoverageSimulation(BaseSimulation):
             ml_r=ml_r,
         )
         dml_model.fit()
+        nuisance_loss = dml_model.nuisance_loss
 
         result = {
             "coverage": [],
@@ -85,6 +82,11 @@ class IIVMLATECoverageSimulation(BaseSimulation):
                         "Learner m": learner_m_name,
                         "Learner r": learner_r_name,
                         "level": level,
+                        "Loss g0": nuisance_loss["ml_g0"].mean(),
+                        "Loss g1": nuisance_loss["ml_g1"].mean(),
+                        "Loss m": nuisance_loss["ml_m"].mean(),
+                        "Loss r0": nuisance_loss["ml_r0"].mean(),
+                        "Loss r1": nuisance_loss["ml_r1"].mean(),
                     }
                 )
             for key, res in level_result.items():
@@ -102,15 +104,18 @@ class IIVMLATECoverageSimulation(BaseSimulation):
             "Coverage": "mean",
             "CI Length": "mean",
             "Bias": "mean",
+            "Loss g0": "mean",
+            "Loss g1": "mean",
+            "Loss m": "mean",
+            "Loss r0": "mean",
+            "Loss r1": "mean",
             "repetition": "count",
         }
 
         # Aggregate results (possibly multiple result dfs)
         result_summary = dict()
         for result_name, result_df in self.results.items():
-            result_summary[result_name] = (
-                result_df.groupby(groupby_cols).agg(aggregation_dict).reset_index()
-            )
+            result_summary[result_name] = result_df.groupby(groupby_cols).agg(aggregation_dict).reset_index()
             self.logger.debug(f"Summarized {result_name} results")
 
         return result_summary
